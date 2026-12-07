@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { TooltipProvider } from "@/components/ui/tooltip";
+import ToastProvider from "@/components/ui/toast-provider";
+import "react-toastify/dist/ReactToastify.css";
 import "./globals.css";
 import Navbar from "../../components/navbar/Navbar";
 
@@ -30,6 +32,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <TooltipProvider>
           <Navbar />
           {children}
+          <ToastProvider />
         </TooltipProvider>
       </body>
     </html>

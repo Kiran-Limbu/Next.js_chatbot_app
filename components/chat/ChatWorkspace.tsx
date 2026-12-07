@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/sidebar";
 import { authClient } from "@/src/lib/auth-client";
 import InputTextBar from "@/components/userInputBar/InputTextBar";
+import { toast } from "react-toastify";
 
 type User = {
   name: string;
@@ -96,9 +97,19 @@ export default function ChatWorkspace({
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
-    await authClient.signOut();
-    router.replace("/");
-    router.refresh();
+    try {
+      const { error } = await authClient.signOut();
+      if (error) {
+        throw new Error(error.message ?? "Unable to sign out.");
+      }
+
+      toast.success("You have been signed out.");
+      router.replace("/");
+      router.refresh();
+    } catch {
+      setIsSigningOut(false);
+      toast.error("Unable to sign out. Please try again.");
+    }
   };
 
   const handleDeleteConversation = async (conversationId: string) => {
