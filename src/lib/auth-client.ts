@@ -1,4 +1,7 @@
 import { createAuthClient } from "better-auth/react"
+import { emailOTPClient } from "better-auth/client/plugins"
+
 export const authClient = createAuthClient({
-    baseURL: process.env.SERVER_URL
+    baseURL: process.env.SERVER_URL,
+    plugins: [emailOTPClient()],
 })

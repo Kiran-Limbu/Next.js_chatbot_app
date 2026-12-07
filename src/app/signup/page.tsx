@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { LogIn, X } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { authClient } from "@/src/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { clearQueuedAuthToast } from "@/components/ui/toast-provider";
 
 
 export default function SingUpPopup() {
@@ -15,34 +17,81 @@ export default function SingUpPopup() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [otp, setOtp] = useState("");
+  const [step, setStep] = useState<"details" | "otp">("details");
   const [isLoading, setIsLoading] = useState(false);
-
 
   const handleEmailSignUp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
     setIsLoading(true);
 
-    const { error: signUpError } = await authClient.signUp.email({
-      name,
-      email,
-      password,
-      callbackURL: "/chat",
-    });
+    try {
+      if (step === "details") {
+        const { error: signUpError } = await authClient.signUp.email({
+          name,
+          email,
+          password,
+          callbackURL: "/chat",
+        });
 
-    setIsLoading(false);
-    if (signUpError) {
-      setError(signUpError.message ?? "Unable to sign up.");
-      return;
+        if (signUpError) {
+          toast.error(signUpError.message ?? "Unable to sign up.");
+          return;
+        }
+
+        toast.info("A verification code was sent to your email.");
+        setStep("otp");
+        return;
+      }
+
+      const { error: verificationError } = await authClient.emailOtp.verifyEmail({
+        email,
+        otp,
+      });
+
+      if (verificationError) {
+        toast.error(verificationError.message ?? "Unable to verify your email.");
+        return;
+      }
+
+      toast.success("Your email is verified. Welcome to Lumina.");
+      router.replace("/chat");
+      router.refresh();
+    } catch {
+      toast.error(
+        step === "details"
+          ? "Unable to create your account. Please try again."
+          : "Unable to verify your email. Please try again.",
+      );
+    } finally {
+      setIsLoading(false);
     }
-    router.replace("/chat");
-    router.refresh();
+  };
+
+  const handleResendCode = async () => {
+    setIsLoading(true);
+
+    try {
+      const { error: resendError } = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "email-verification",
+      });
+
+      if (resendError) {
+        toast.error(resendError.message ?? "Unable to resend the verification code.");
+      } else {
+        toast.info("A new verification code was sent.");
+      }
+    } catch {
+      toast.error("Unable to resend the verification code. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   const handleGoogleSignIn = async () => {
-    setError("");
     setIsLoading(true);
+    toast.success("Your Lumina account is ready.");
 
     const { error: signInError } = await authClient.signIn.social({
       provider: "google",
@@ -50,8 +99,9 @@ export default function SingUpPopup() {
     });
 
     if (signInError) {
+      clearQueuedAuthToast();
       setIsLoading(false);
-      setError(signInError.message ?? "Unable to continue with Google.");
+      toast.error(signInError.message ?? "Unable to continue with Google.");
     }
   };
 
@@ -83,7 +133,9 @@ export default function SingUpPopup() {
             Sign up
           </h2>
           <p className="mt-2 text-sm text-[#9f968b]">
-            Continue your conversation with Lumina.
+            {step === "details"
+              ? "Create your account to start chatting with Lumina."
+              : `Enter the six-digit verification code sent to ${email}.`}
           </p>
         </div>
 
@@ -104,41 +156,70 @@ export default function SingUpPopup() {
         </div>
 
         <form onSubmit={handleEmailSignUp} className="space-y-3">
-          <Input
-            type="text"
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            placeholder="Enter Name"
-            autoComplete="name"
-            required
-            className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
-          />
-          <Input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="Email address"
-            autoComplete="email"
-            required
-            className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
-          />
-          <Input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Password"
-            autoComplete="current-password"
-            required
-            className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
-          />
-          {error && <p className="text-sm text-red-300">{error}</p>}
+          {step === "details" ? (
+            <>
+              <Input
+                type="text"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                placeholder="Username"
+                autoComplete="username"
+                required
+                className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
+              />
+              <Input
+                type="email"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                placeholder="Email address"
+                autoComplete="email"
+                required
+                className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
+              />
+              <Input
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Password"
+                autoComplete="new-password"
+                required
+                className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
+              />
+            </>
+          ) : (
+            <>
+              <Input
+                type="text"
+                value={otp}
+                onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6-digit code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={6}
+                pattern="[0-9]{6}"
+                required
+                className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
+              />
+              <Button
+                type="button"
+                variant="link"
+                disabled={isLoading}
+                onClick={handleResendCode}
+                className="h-auto p-0 text-[#f4b860] hover:text-[#f7ca82]"
+              >
+                Resend verification code
+              </Button>
+            </>
+          )}
           <Button
             type="submit"
             disabled={isLoading}
             className="h-11 w-full bg-[#f4b860] text-[#211a12] hover:bg-[#f7ca82]"
           >
-            <LogIn />
-            {isLoading ? "Signing up..." : "Sign up with email"}
+            {step === "details" && <LogIn />}
+            {isLoading
+              ? step === "details" ? "Creating account..." : "Verifying email..."
+              : step === "details" ? "Create account" : "Verify email and continue"}
           </Button>
         </form>
 

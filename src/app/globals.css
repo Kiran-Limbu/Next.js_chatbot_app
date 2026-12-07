@@ -139,3 +139,49 @@ html, body {
   overflow: hidden;
   height: 100%;
 }
+
+.Toastify__toast-container--top-center {
+  top: 8%;
+  left: 50%;
+  z-index: 9999;
+  width: min(24rem, calc(100vw - 2rem));
+  padding: 0;
+  transform: translate(-50%, -50%);
+}
+
+.Toastify__toast {
+  min-height: 0;
+  margin-bottom: 0;
+  padding: 16px 20px;
+  border: 1px solid rgb(244 184 96 / 45%);
+  border-radius: 16px;
+  background: #1a1816;
+  color: #f7f1e8;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 45%);
+  font-family: var(--font-geist-sans), sans-serif;
+  text-align: center;
+}
+
+.Toastify__toast--error {
+  border-color: rgb(248 113 113 / 65%);
+}
+
+.Toastify__toast-body {
+  flex: 1;
+  justify-content: center;
+  padding: 2px 8px;
+}
+
+.Toastify__toast-icon {
+  display: none;
+}
+
+.Toastify__close-button {
+  align-self: center;
+  color: #bcb4a9;
+  opacity: 0.8;
+}
+
+.Toastify__progress-bar {
+  background: #f4b860;
+}

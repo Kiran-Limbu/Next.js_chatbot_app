@@ -4,42 +4,62 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 import { LogIn, X } from "lucide-react";
+import { toast } from "react-toastify";
 
 import { authClient } from "@/src/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { clearQueuedAuthToast } from "@/components/ui/toast-provider";
 
 export default function SignInPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [otp, setOtp] = useState("");
+  const [step, setStep] = useState<"email" | "otp">("email");
   const [isLoading, setIsLoading] = useState(false);
 
   const handleEmailSignIn = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    setError("");
     setIsLoading(true);
 
-    const { error: signInError } = await authClient.signIn.email({
-      email,
-      password,
-      rememberMe: true,
-      callbackURL: "/chat",
-    });
+    if (step === "email") {
+      const { error: sendError } = await authClient.emailOtp.sendVerificationOtp({
+        email,
+        type: "sign-in",
+      });
+
+      setIsLoading(false);
+      if (sendError) {
+        toast.error(sendError.message ?? "Unable to send a sign-in code.");
+        return;
+      }
+
+      toast.info("A sign-in code was sent to your email.");
+      setStep("otp");
+      return;
+    }
+
+    const { error: signInError } = await authClient.signIn.emailOtp({ email, otp });
 
     setIsLoading(false);
     if (signInError) {
-      setError(signInError.message ?? "Unable to sign in.");
+      toast.error(signInError.message ?? "Unable to verify the sign-in code.");
       return;
     }
+
+    toast.success("Welcome back to Lumina.");
     router.replace("/chat");
     router.refresh();
   };
 
+  const handleChangeEmail = () => {
+    setOtp("");
+    setStep("email");
+  };
+
   const handleGoogleSignIn = async () => {
-    setError("");
     setIsLoading(true);
+    toast.success("You're signed in to Lumina.");
 
     const { error: signInError } = await authClient.signIn.social({
       provider: "google",
@@ -47,8 +67,9 @@ export default function SignInPage() {
     });
 
     if (signInError) {
+      clearQueuedAuthToast();
       setIsLoading(false);
-      setError(signInError.message ?? "Unable to continue with Google.");
+      toast.error(signInError.message ?? "Unable to continue with Google.");
     }
   };
 
@@ -101,32 +122,52 @@ export default function SignInPage() {
         </div>
 
         <form onSubmit={handleEmailSignIn} className="space-y-3">
-          <Input
-            type="email"
-            value={email}
-            onChange={(event) => setEmail(event.target.value)}
-            placeholder="Email address"
-            autoComplete="email"
-            required
-            className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
-          />
-          <Input
-            type="password"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Password"
-            autoComplete="current-password"
-            required
-            className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
-          />
-          {error && <p className="text-sm text-red-300">{error}</p>}
+          {step === "email" ? (
+            <Input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Email address"
+              autoComplete="email"
+              required
+              className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
+            />
+          ) : (
+            <>
+              <p className="text-sm text-[#9f968b]">
+                Enter the six-digit code sent to {email}.
+              </p>
+              <Input
+                type="text"
+                value={otp}
+                onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder="6-digit code"
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                maxLength={6}
+                pattern="[0-9]{6}"
+                required
+                className="h-11 border-white/15 bg-white/5 text-[#f7f1e8] placeholder:text-[#81786f]"
+              />
+              <Button
+                type="button"
+                variant="link"
+                onClick={handleChangeEmail}
+                className="h-auto p-0 text-[#f4b860] hover:text-[#f7ca82]"
+              >
+                Change email
+              </Button>
+            </>
+          )}
           <Button
             type="submit"
             disabled={isLoading}
             className="h-11 w-full bg-[#f4b860] text-[#211a12] hover:bg-[#f7ca82]"
           >
-            <LogIn />
-            {isLoading ? "Signing in..." : "Sign in with email"}
+            {step === "email" && <LogIn />}
+            {isLoading
+              ? step === "email" ? "Sending code..." : "Verifying code..."
+              : step === "email" ? "Send sign-in code" : "Verify and sign in"}
           </Button>
         </form>
 

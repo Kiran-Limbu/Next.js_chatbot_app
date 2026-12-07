@@ -14,7 +14,7 @@ export default async function ChatConversationPage(
   });
 
   if (!session) {
-    redirect("/login");
+    redirect("/signup");
   }
 
   const { id } = await params;
